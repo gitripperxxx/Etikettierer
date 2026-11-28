@@ -173,3 +173,5 @@ $('reset').onclick = () => { S = Object.assign({}, DEFAULTS); writeForm(); updat
 
 refreshTpl(); writeForm(); update();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+
+$('reload').onclick = () => { location.href = location.pathname + '?r=' + Date.now(); };
