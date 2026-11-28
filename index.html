@@ -86,8 +86,12 @@
     <div><label for="mv">Rand oben/unten (mm)</label><input id="mv" type="number" step="0.5" inputmode="decimal"></div>
     <div><label for="padX">Rand seitlich (mm)</label><input id="padX" type="number" step="0.5" inputmode="decimal"></div>
   </div>
-  <label for="paper">size-ID für Smooth Print</label>
-  <input id="paper" autocapitalize="off" autocorrect="off">
+  <div class="row">
+    <div><label for="printH">Druckhöhe (mm)</label><input id="printH" type="number" step="0.1" inputmode="decimal"></div>
+    <div><label for="paper">size-ID</label><input id="paper" autocapitalize="off" autocorrect="off"></div>
+  </div>
+  <button class="sec" id="calib" style="margin-top:12px">Kalibrierlabel drucken (100 mm)</button>
+  <p class="status">Gemessene Länge L (mm) des Kalibrierlabels: neue Druckhöhe = aktuelle Druckhöhe × L / 100.</p>
   <button class="sec" id="reset" style="margin-top:12px">Zurücksetzen</button>
   <p class="status"><a href="spike.html">Test-Seite (Spike)</a></p>
 </details>

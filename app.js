@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id);
-const DPI = 360, TAPE_MM = 36;
+const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
 const FONTS = {
   sans: '-apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif',
@@ -9,10 +9,10 @@ const FONTS = {
 };
 const DEFAULTS = {
   text: 'Beschriftung', sizeMode: 'auto', sizeMm: 12, bold: true, align: 'center', font: 'sans',
-  border: 'none', lenMode: 'auto', lenMm: 80, mv: 1.5, padX: 3, copies: 1, paper: 'Width36mm'
+  border: 'none', lenMode: 'auto', lenMm: 80, mv: 0.5, padX: 3, copies: 1, paper: 'Width36mm', printH: 33
 };
 const FIELDS = Object.keys(DEFAULTS);
-const KEY = 'etikettierer.state.v1', TPL = 'etikettierer.templates.v1';
+const KEY = 'etikettierer.state.v2', TPL = 'etikettierer.templates.v1';
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -39,6 +39,7 @@ function readForm() {
   S.lenMm = Math.min(500, Math.max(10, S.lenMm));
   S.sizeMm = Math.min(34, Math.max(2, S.sizeMm));
   S.mv = Math.min(8, Math.max(0, S.mv));
+  S.printH = Math.min(36, Math.max(10, S.printH));
   S.padX = Math.min(30, Math.max(0, S.padX));
 }
 function syncVisibility() {
@@ -58,7 +59,7 @@ function roundRectPath(c, x, y, w, h, r) {
 
 function render() {
   const lines = (S.text || '').split('\n');
-  const h = px(TAPE_MM);
+  const h = px(S.printH);
   const hasBorder = S.border !== 'none';
   const lw = px(0.5);
   const edge = px(S.mv) + (hasBorder ? px(2.5) : 0);
@@ -100,7 +101,7 @@ function render() {
   lines.forEach((l, i) => c.fillText(l, x, y0 + i * lh * fontPx));
 
   const lenMm = w / DPI * 25.4;
-  $('info').textContent = `Etikett: ${lenMm.toFixed(1)} × ${TAPE_MM} mm · Schrift ${(fontPx / DPI * 25.4).toFixed(1)} mm`;
+  $('info').textContent = `Etikett: ${lenMm.toFixed(1)} × ${S.printH} mm · Schrift ${(fontPx / DPI * 25.4).toFixed(1)} mm`;
   return cv;
 }
 
@@ -110,18 +111,36 @@ function toBase64(u8) {
   return btoa(s);
 }
 
-async function doPrint() {
+async function doPrint(canvas) {
   const status = $('status');
   try {
-    const cv = render();
-    const lenMm = cv.width / DPI * 25.4;
-    const pdf = await EtikettPdf.buildPdf(cv, lenMm, TAPE_MM);
+    const cv = (canvas && canvas.tagName === 'CANVAS') ? canvas : render();
+    const lenMm = cv.width / DPI * 25.4, hMm = cv.height / DPI * 25.4;
+    const pdf = await EtikettPdf.buildPdf(cv, lenMm, hMm);
     const b64 = toBase64(pdf);
     const q = `filename=etikett.pdf&size=${encodeURIComponent(S.paper.trim())}&copies=${S.copies}&fileattach=${encodeURIComponent(b64)}`;
     const url = 'brotherwebprint://print?' + q;
-    status.textContent = `Sende an Smooth Print … (PDF ${pdf.length} Bytes, URL ${url.length} Zeichen)`;
+    status.textContent = `Sende an Smooth Print … (${lenMm.toFixed(0)} × ${hMm.toFixed(1)} mm, PDF ${pdf.length} Bytes)`;
     location.href = url;
   } catch (e) { status.textContent = 'Fehler: ' + e.message; }
+}
+
+// Kalibrierlabel: 100 mm lang, Rahmen am Rand, Skala alle 10 mm
+function calibrationCanvas() {
+  const w = px(100), h = px(S.printH);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#000'; c.strokeStyle = '#000';
+  c.lineWidth = 6; c.strokeRect(3, 3, w - 6, h - 6);
+  c.lineWidth = 4;
+  for (let mm = 10; mm < 100; mm += 10) {
+    const x = px(mm);
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x, px(4)); c.moveTo(x, h); c.lineTo(x, h - px(4)); c.stroke();
+  }
+  c.font = `bold ${px(5)}px ${FONTS.sans}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText(`100 mm × ${S.printH} mm`, w / 2, h / 2);
+  return cv;
 }
 
 // Vorlagen
@@ -148,7 +167,8 @@ $('tpl-del').onclick = () => {
 function update() { readForm(); syncVisibility(); store.set(KEY, S); render(); }
 
 for (const k of FIELDS) { const el = $(k); if (el) { el.addEventListener('input', update); el.addEventListener('change', update); } }
-$('print').onclick = doPrint;
+$('print').onclick = () => doPrint();
+$('calib').onclick = () => { readForm(); doPrint(calibrationCanvas()); };
 $('reset').onclick = () => { S = Object.assign({}, DEFAULTS); writeForm(); update(); };
 
 refreshTpl(); writeForm(); update();
