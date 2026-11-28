@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v16';
+const VERSION = 'v17';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -66,8 +66,31 @@ function roundRectPath(c, x, y, w, h, r) {
   c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
 }
 
+// Das Textfeld liegt unsichtbar über der Vorschau: Tippen auf das Etikett = Text bearbeiten.
+// 16 px + transform, damit Safari beim Fokussieren nicht hineinzoomt.
+function placeText(wrap, lab, k, h, geo) {
+  const ta = $('text'), wrapW = wrap.clientWidth, wrapH = wrap.clientHeight;
+  ta.style.caretColor = geo.ink;
+  if (!ta.value) {
+    Object.assign(ta.style, { left: '0', top: '0', width: '100%', height: '100%', transform: 'none',
+      font: `16px ${geo.fam}`, lineHeight: '1.1', textAlign: 'center', paddingLeft: '0',
+      paddingTop: Math.max(0, (wrapH - 17.6) / 2) + 'px' });
+    return;
+  }
+  const r = Math.max(0.05, geo.fontPx * k / 16), m = px(3);
+  const labW = lab.width * k, labH = lab.height * k;
+  const x0 = (wrapW - (lab.width + 2 * m) * k) / 2 + m * k;
+  const y0 = (wrapH - h * k) / 2 + ((h - lab.height) / 2) * k;
+  const wU = labW / r, hU = labH / r;
+  Object.assign(ta.style, { left: x0 + 'px', top: y0 + 'px', width: wU + 'px', height: hU + 'px',
+    transform: `scale(${r})`, transformOrigin: '0 0', font: `${geo.weight}16px ${geo.fam}`, lineHeight: String(geo.lh),
+    textAlign: S.align === 'left' ? 'left' : 'center',
+    paddingLeft: S.align === 'left' ? (geo.padPx * k / r) + 'px' : '0',
+    paddingTop: Math.max(0, (hU - geo.lines.length * geo.lh * 16) / 2) + 'px' });
+}
+
 // Maßstabsgetreue Vorschau: ganzes Band (Breite × Länge) in Bandfarbe, Etikett mittig mit 3 mm Vorlauf
-function composePreview(lab, bg) {
+function composePreview(lab, bg, geo) {
   const strip = $('cv'), m = px(3);
   const w = lab.width + 2 * m, h = Math.max(px(parseFloat(S.tape) || 36), lab.height);
   strip.width = w; strip.height = h;
@@ -78,6 +101,7 @@ function composePreview(lab, bg) {
   const k = Math.min((wrap.clientWidth - 16) / w, 96 / h);
   strip.style.width = Math.max(1, w * k) + 'px'; strip.style.height = Math.max(1, h * k) + 'px';
   wrap.style.height = Math.max(44, h * k + 16) + 'px'; // Vorschau-Rahmen schmiegt sich an das Band
+  placeText(wrap, lab, k, h, geo);
 }
 
 function render(target, colored) {
@@ -128,7 +152,7 @@ function render(target, colored) {
   lines.forEach((l, i) => c.fillText(l, x, y0 + i * lh * fontPx));
 
   const lenMm = w / DPI * 25.4;
-  if (!target) composePreview(cv, bg);
+  if (!target) composePreview(cv, bg, { lines, fontPx, lh, padPx, weight, fam, ink });
   if (!target) $('info').textContent = `Etikett: ${lenMm.toFixed(1)} × ${S.printH} mm auf ${String(S.tape).replace('.', ',')}-mm-Band · Schrift ${(fontPx / DPI * 25.4).toFixed(1)} mm`;
   return cv;
 }
