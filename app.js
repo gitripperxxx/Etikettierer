@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v11';
+const VERSION = 'v12';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -181,36 +181,57 @@ $('tpl-del').onclick = () => {
   const t = tplList(); delete t[n]; store.set(TPL, t); refreshTpl();
 };
 
-// Zuletzt benutzte Bänder (Breite + Bandfarbe + Schriftfarbe)
+// Zuletzt benutzte Bänder (Breite + Bandfarbe + Schriftfarbe + erkannter Name)
 const TKEY = 'etikettierer.tapelist.v1';
 const tapeKey = t => `${t.tape}|${t.tapeColor}|${t.inkColor}`;
-const tapeLabel = t => `${String(t.tape).replace('.', ',')} mm · ${TAPE_NAMES[t.tapeColor] || t.tapeColor} / ${TAPE_NAMES[t.inkColor] || t.inkColor}`;
 const tapeList = () => store.get(TKEY, []);
-function rememberTape() {
+const lum = hex => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)); };
+function rememberTape(code) {
   const cur = { tape: S.tape, tapeColor: S.tapeColor, inkColor: S.inkColor };
+  const old = tapeList().find(x => tapeKey(x) === tapeKey(cur));
+  const c = code || (old && old.code);
+  if (c) cur.code = c;
   const l = tapeList().filter(x => tapeKey(x) !== tapeKey(cur)); l.unshift(cur);
   store.set(TKEY, l.slice(0, 12)); refreshTapeSel();
 }
 function syncTapeSel() {
-  const k = tapeKey(S); $('myTapes').value = tapeList().some(t => tapeKey(t) === k) ? k : '';
+  const k = tapeKey(S); let any = false;
+  document.querySelectorAll('#tapeChips .chip').forEach(el => {
+    const on = el.dataset.k === k; el.classList.toggle('sel', on); if (on) any = true;
+  });
+  $('myTapesDel').hidden = !any;
 }
 function refreshTapeSel() {
-  $('myTapes').innerHTML = '<option value="">Meine Bänder …</option>' +
-    tapeList().map(t => `<option value="${tapeKey(t)}">${tapeLabel(t)}</option>`).join('');
+  const box = $('tapeChips'); box.textContent = '';
+  for (const t of tapeList()) {
+    const bg = TAPE_COLORS[t.tapeColor] || '#fff';
+    let fg = INK_COLORS[t.inkColor] || '#000';
+    if (Math.abs(lum(bg) - lum(fg)) < 60) fg = lum(bg) > 128 ? '#000' : '#fff'; // Lesbarkeit
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.dataset.k = tapeKey(t);
+    b.style.background = bg; b.style.color = fg;
+    if (t.tapeColor === 'clear') b.style.borderStyle = 'dashed';
+    const w = document.createElement('b'); w.textContent = String(t.tape).replace('.', ',') + ' mm';
+    const s = document.createElement('small');
+    s.textContent = t.code || `${TAPE_NAMES[t.tapeColor] || t.tapeColor} / ${TAPE_NAMES[t.inkColor] || t.inkColor}`;
+    b.append(w, s); box.appendChild(b);
+  }
+  $('tapesWrap').hidden = !box.children.length;
   syncTapeSel();
 }
-$('myTapes').onchange = () => {
-  const t = tapeList().find(x => tapeKey(x) === $('myTapes').value); if (!t) return;
+$('tapeChips').addEventListener('click', ev => {
+  const el = ev.target.closest('.chip'); if (!el) return;
+  const t = tapeList().find(x => tapeKey(x) === el.dataset.k); if (!t) return;
   S.tape = t.tape; S.tapeColor = t.tapeColor; S.inkColor = t.inkColor;
   const tt = TAPES[S.tape]; if (tt) { S.printH = tt.h; S.paper = tt.id; }
   writeForm(); update();
-};
+});
 $('myTapesDel').onclick = () => {
-  const k = $('myTapes').value; if (!k) return;
+  const k = tapeKey(S);
   store.set(TKEY, tapeList().filter(x => tapeKey(x) !== k)); refreshTapeSel();
 };
 
-function update() { readForm(); syncVisibility(); store.set(KEY, S); render(); }
+function update() { readForm(); syncVisibility(); store.set(KEY, S); render(); syncTapeSel(); }
 
 for (const k of FIELDS) { const el = $(k); if (el) { el.addEventListener('input', update); el.addEventListener('change', update); } }
 $('tape').addEventListener('change', () => {
@@ -246,7 +267,7 @@ $('scanFile').onchange = async ev => {
     }
     if (parsed.tapeColor && TAPE_COLORS[parsed.tapeColor]) S.tapeColor = parsed.tapeColor;
     if (parsed.inkColor && INK_COLORS[parsed.inkColor]) S.inkColor = parsed.inkColor;
-    writeForm(); update(); rememberTape();
+    writeForm(); update(); rememberTape(parsed.code);
     const parts = [];
     if (parsed.width) parts.push(parsed.width + ' mm');
     if (parsed.tapeColor) parts.push('Band ' + (COLOR_DE[parsed.tapeColor] || parsed.tapeColor));
