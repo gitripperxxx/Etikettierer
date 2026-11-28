@@ -49,6 +49,20 @@
   <option value="36">36 mm</option>
 </select>
 
+<div class="row" style="margin-top:10px">
+  <button class="sec" id="scanBtn" type="button">📷 Band scannen</button>
+</div>
+<input id="scanFile" type="file" accept="image/*" capture="environment" hidden>
+<div class="status" id="scanStatus"></div>
+<details><summary class="status">Erkannter Text</summary><pre id="scanRaw" class="status" style="white-space:pre-wrap"></pre></details>
+
+<div class="row">
+  <div><label for="tapeColor">Bandfarbe</label>
+    <select id="tapeColor"><option value="clear">Transparent</option><option value="white">Weiß</option><option value="black">Schwarz</option><option value="red">Rot</option><option value="blue">Blau</option><option value="yellow">Gelb</option><option value="green">Grün</option><option value="gold">Gold</option><option value="silver">Silber</option></select></div>
+  <div><label for="inkColor">Schriftfarbe</label>
+    <select id="inkColor"><option value="black">Schwarz</option><option value="white">Weiß</option><option value="red">Rot</option><option value="blue">Blau</option><option value="gold">Gold</option><option value="silver">Silber</option></select></div>
+</div>
+
 <label for="text">Text (eine Zeile pro Textzeile)</label>
 <textarea id="text" autocapitalize="sentences"></textarea>
 
@@ -111,7 +125,8 @@
   <p class="status"><a href="spike.html">Test-Seite (Spike)</a></p>
 </details>
 
-<script src="pdf.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="pdf.js?v=10"></script>
+<script src="scan.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

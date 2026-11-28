@@ -13,3 +13,6 @@ Seite: https://gitripperxxx.github.io/etikettierer/
 ## Dateien
 - `index.html`, `app.js`, `pdf.js`: die App
 - `spike.html`: erster Test der Druckübergabe
+
+## Band scannen
+Foto der Kassettenbeschriftung (z. B. „TZc-631 12mm" oder „BLACK ON YELLOW") → OCR im Browser (Tesseract.js, lokal unter `vendor/`) → Breite, Bandfarbe und Schriftfarbe werden gesetzt. Die Vorschau zeigt die Farben, gedruckt wird immer schwarz auf weiß.

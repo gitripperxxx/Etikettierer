@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v9';
+const VERSION = 'v10';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -10,13 +10,15 @@ const FONTS = {
 };
 const DEFAULTS = {
   text: 'Beschriftung', sizeMode: 'auto', sizeMm: 12, bold: true, align: 'center', font: 'sans',
-  border: 'none', lenMode: 'auto', lenMm: 80, mv: 0.5, padX: 3, copies: 1, paper: 'Width36mm', printH: 33, printMode: 'scale', tape: '36'
+  border: 'none', lenMode: 'auto', lenMm: 80, mv: 0.5, padX: 3, copies: 1, paper: 'Width36mm', printH: 33, printMode: 'scale', tape: '36', tapeColor: 'white', inkColor: 'black'
 };
 const TAPES = { // Druckhöhe (mm) ist bei den schmalen Bändern geschätzt; size-ID außer 18/36 mm ungeprüft
   '3.5': { h: 2.4, id: 'Width3_5mm' }, '6': { h: 4.0, id: 'Width6mm' }, '9': { h: 6.5, id: 'Width9mm' },
   '12': { h: 9.0, id: 'Width12mm' }, '18': { h: 14.0, id: 'Width18mm' }, '24': { h: 18.0, id: 'Width24mm' },
   '36': { h: 33, id: 'Width36mm' }
 };
+const TAPE_COLORS = { clear: '#eef3f6', white: '#ffffff', black: '#151515', red: '#d4202c', blue: '#2a5db0', yellow: '#ffd91a', green: '#1f9d55', gold: '#c8a02a', silver: '#c3c7cb' };
+const INK_COLORS = { black: '#000000', white: '#ffffff', red: '#d4202c', blue: '#1d4ed8', gold: '#c8a02a', silver: '#c3c7cb' };
 const FIELDS = Object.keys(DEFAULTS);
 const KEY = 'etikettierer.state.v3', TPL = 'etikettierer.templates.v1';
 
@@ -63,7 +65,8 @@ function roundRectPath(c, x, y, w, h, r) {
   c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
 }
 
-function render() {
+function render(target, colored) {
+  if (colored === undefined) colored = true;
   const lines = (S.text || '').split('\n');
   const h = px(S.printH);
   const hasBorder = S.border !== 'none';
@@ -88,11 +91,13 @@ function render() {
     w = Math.max(px(10), Math.round(maxW + 2 * padPx));
   }
 
-  const cv = $('cv');
+  const cv = target || $('cv');
   cv.width = w; cv.height = h;
   const c = cv.getContext('2d');
-  c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
-  c.fillStyle = '#000'; c.strokeStyle = '#000'; c.lineWidth = lw;
+  const bg = colored ? (TAPE_COLORS[S.tapeColor] || '#fff') : '#fff';
+  const ink = colored ? (INK_COLORS[S.inkColor] || '#000') : '#000';
+  c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = lw;
   if (hasBorder) {
     const o = px(Math.min(S.mv, S.printH * 0.05)) + lw / 2;
     if (S.border === 'round') roundRectPath(c, o, o, w - 2 * o, h - 2 * o, px(Math.min(2.5, S.printH * 0.15)));
@@ -108,7 +113,7 @@ function render() {
   lines.forEach((l, i) => c.fillText(l, x, y0 + i * lh * fontPx));
 
   const lenMm = w / DPI * 25.4;
-  $('info').textContent = `Etikett: ${lenMm.toFixed(1)} × ${S.printH} mm · Schrift ${(fontPx / DPI * 25.4).toFixed(1)} mm`;
+  if (!target) $('info').textContent = `Etikett: ${lenMm.toFixed(1)} × ${S.printH} mm · Schrift ${(fontPx / DPI * 25.4).toFixed(1)} mm`;
   return cv;
 }
 
@@ -121,7 +126,7 @@ function toBase64(u8) {
 async function doPrint(canvas) {
   const status = $('status');
   try {
-    const cv = (canvas && canvas.tagName === 'CANVAS') ? canvas : render();
+    const cv = (canvas && canvas.tagName === 'CANVAS') ? canvas : render(document.createElement('canvas'), false);
     const lenMm = cv.width / DPI * 25.4, hMm = cv.height / DPI * 25.4;
     const pdf = await EtikettPdf.buildPdf(cv, lenMm, hMm);
     const b64 = toBase64(pdf);
@@ -187,8 +192,36 @@ $('calib').onclick = () => { readForm(); doPrint(calibrationCanvas()); };
 $('reset').onclick = () => { S = Object.assign({}, DEFAULTS); writeForm(); update(); };
 
 refreshTpl(); writeForm(); update();
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => render());
 
 $('reload').onclick = () => { location.href = location.pathname + '?r=' + Date.now(); };
 
 $('ver').textContent = 'Version ' + VERSION;
+
+// Band per Foto erkennen
+const COLOR_DE = { clear: 'transparent', white: 'weiß', black: 'schwarz', red: 'rot', blue: 'blau', yellow: 'gelb', green: 'grün', gold: 'gold', silver: 'silber' };
+$('scanBtn').onclick = () => $('scanFile').click();
+$('scanFile').onchange = async ev => {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  if (!f) return;
+  const st = $('scanStatus'), raw = $('scanRaw');
+  raw.textContent = '';
+  try {
+    const { text, parsed } = await EtikettScan.scanFile(f, m => { st.textContent = m; });
+    raw.textContent = text.trim();
+    if (!parsed) { st.textContent = 'Nichts erkannt. Näher ran, mehr Licht, Schrift scharf im Bild. Du kannst Band und Farben auch von Hand wählen.'; return; }
+    if (parsed.width) {
+      S.tape = String(parsed.width);
+      const t = TAPES[S.tape]; if (t) { S.printH = t.h; S.paper = t.id; }
+    }
+    if (parsed.tapeColor && TAPE_COLORS[parsed.tapeColor]) S.tapeColor = parsed.tapeColor;
+    if (parsed.inkColor && INK_COLORS[parsed.inkColor]) S.inkColor = parsed.inkColor;
+    writeForm(); update();
+    const parts = [];
+    if (parsed.width) parts.push(parsed.width + ' mm');
+    if (parsed.tapeColor) parts.push('Band ' + (COLOR_DE[parsed.tapeColor] || parsed.tapeColor));
+    if (parsed.inkColor) parts.push('Schrift ' + (COLOR_DE[parsed.inkColor] || parsed.inkColor));
+    if (parsed.code) parts.push(parsed.code);
+    st.textContent = 'Erkannt: ' + parts.join(', ') + (parsed.width ? '' : ' (Breite nicht erkannt, bitte prüfen)');
+  } catch (e) { st.textContent = 'Fehler beim Erkennen: ' + e.message; }
+};
