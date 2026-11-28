@@ -138,8 +138,11 @@ function calibrationCanvas() {
     const x = px(mm);
     c.beginPath(); c.moveTo(x, 0); c.lineTo(x, px(4)); c.moveTo(x, h); c.lineTo(x, h - px(4)); c.stroke();
   }
-  c.font = `bold ${px(5)}px ${FONTS.sans}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.fillText(`100 mm × ${S.printH} mm`, w / 2, h / 2);
+  c.font = `bold ${px(4)}px ${FONTS.sans}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (let mm = 10; mm < 100; mm += 10) { c.fillText(String(mm), px(mm), px(8)); c.fillText(String(mm), px(mm), h - px(8)); }
+  c.textAlign = 'left'; c.fillText('0', px(2), px(8)); c.textAlign = 'right'; c.fillText('100', w - px(2), px(8));
+  c.font = `bold ${px(6)}px ${FONTS.sans}`; c.textAlign = 'center';
+  c.fillText(`100 mm × ${S.printH} mm · ${S.printMode}`, w / 2, h / 2);
   return cv;
 }
 
