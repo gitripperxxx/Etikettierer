@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v7';
+const VERSION = 'v8';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -119,7 +119,8 @@ async function doPrint(canvas) {
     const lenMm = cv.width / DPI * 25.4, hMm = cv.height / DPI * 25.4;
     const pdf = await EtikettPdf.buildPdf(cv, lenMm, hMm);
     const b64 = toBase64(pdf);
-    const q = `filename=etikett.pdf&size=${encodeURIComponent(S.paper.trim())}&copies=${S.copies}${S.printMode === 'scale' ? '&printMode=scale&scaleValue=1' : S.printMode === 'default' ? '' : '&printMode=' + S.printMode}&fileattach=${encodeURIComponent(b64)}`;
+    const fname = 'etikett-' + Date.now().toString(36) + '.pdf';
+    const q = `filename=${fname}&formatarchiveupdate=1&size=${encodeURIComponent(S.paper.trim())}&copies=${S.copies}${S.printMode === 'scale' ? '&printMode=scale&scaleValue=1' : S.printMode === 'default' ? '' : '&printMode=' + S.printMode}&fileattach=${encodeURIComponent(b64)}`;
     const url = 'brotherwebprint://print?' + q;
     status.textContent = `Sende an Smooth Print … (${lenMm.toFixed(0)} × ${hMm.toFixed(1)} mm, PDF ${pdf.length} Bytes)`;
     location.href = url;
