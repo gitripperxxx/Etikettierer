@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v12';
+const VERSION = 'v13';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -114,6 +114,11 @@ function render(target, colored) {
   lines.forEach((l, i) => c.fillText(l, x, y0 + i * lh * fontPx));
 
   const lenMm = w / DPI * 25.4;
+  if (!target) {
+    const wrap = $('prev'); wrap.style.background = bg;
+    const k = Math.min((wrap.clientWidth - 16) / w, (wrap.clientHeight - 16) / h);
+    cv.style.width = Math.max(1, w * k) + 'px'; cv.style.height = Math.max(1, h * k) + 'px';
+  }
   if (!target) $('info').textContent = `Etikett: ${lenMm.toFixed(1)} × ${S.printH} mm · Schrift ${(fontPx / DPI * 25.4).toFixed(1)} mm`;
   return cv;
 }
@@ -276,3 +281,5 @@ $('scanFile').onchange = async ev => {
     st.textContent = 'Erkannt: ' + parts.join(', ') + (parsed.width ? '' : ' (Breite nicht erkannt, bitte prüfen)');
   } catch (e) { st.textContent = 'Fehler beim Erkennen: ' + e.message; }
 };
+
+window.addEventListener('resize', () => render());

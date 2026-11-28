@@ -17,9 +17,10 @@
   header { display: flex; justify-content: space-between; align-items: baseline; }
   h1 { font-size: 22px; margin: 0; }
   .tag { font-size: 12px; opacity: .6; }
-  .preview { margin: 12px 0 4px; padding: 10px; border-radius: 12px; background: #fff; border: 1px solid #8884; }
-  .preview canvas { display: block; width: 100%; height: auto; }
-  .info { font-size: 12px; opacity: .65; margin-bottom: 8px; }
+  .sticky { position: sticky; top: 0; z-index: 10; background: Canvas; margin: 0 -16px; padding: calc(8px + env(safe-area-inset-top)) 16px 8px; }
+  .preview { height: 96px; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 12px; border: 1px solid #8884; background: #fff; }
+  .preview canvas { display: block; flex: none; }
+  .info { font-size: 12px; opacity: .65; padding: 4px 0 2px; }
   label { display: block; font-size: 13px; margin: 12px 0 4px; opacity: .75; }
   input, select, textarea, button { font: inherit; width: 100%; padding: 10px; border-radius: 10px; border: 1px solid #8886; background: transparent; color: inherit; }
   textarea { min-height: 84px; resize: vertical; }
@@ -43,8 +44,10 @@
 <body>
 <header><h1>Etikettierer</h1><button id="reload" class="sec" style="width:auto;padding:6px 12px" title="Neu laden">↻ Neu laden</button></header>
 
-<div class="preview"><canvas id="cv"></canvas></div>
-<div class="info" id="info"></div>
+<div class="sticky">
+  <div class="preview" id="prev"><canvas id="cv"></canvas></div>
+  <div class="info" id="info"></div>
+</div>
 
 <label for="tape">Band</label>
 <select id="tape">
@@ -134,8 +137,8 @@
   <p class="status"><a href="spike.html">Test-Seite (Spike)</a></p>
 </details>
 
-<script src="pdf.js?v=12"></script>
-<script src="scan.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="pdf.js?v=13"></script>
+<script src="scan.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
