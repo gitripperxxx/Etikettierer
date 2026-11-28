@@ -1,0 +1,155 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const DPI = 360, TAPE_MM = 36;
+const px = mm => Math.round(mm / 25.4 * DPI);
+const FONTS = {
+  sans: '-apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif',
+  mono: 'ui-monospace, Menlo, Courier, monospace',
+  serif: 'Georgia, "Times New Roman", serif'
+};
+const DEFAULTS = {
+  text: 'Beschriftung', sizeMode: 'auto', sizeMm: 12, bold: true, align: 'center', font: 'sans',
+  border: 'none', lenMode: 'auto', lenMm: 80, mv: 1.5, padX: 3, copies: 1, paper: 'Width36mm'
+};
+const FIELDS = Object.keys(DEFAULTS);
+const KEY = 'etikettierer.state.v1', TPL = 'etikettierer.templates.v1';
+
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignorieren */ } }
+};
+
+let S = Object.assign({}, DEFAULTS, store.get(KEY, {}));
+
+function writeForm() {
+  for (const k of FIELDS) {
+    const el = $(k); if (!el) continue;
+    if (el.type === 'checkbox') el.checked = !!S[k]; else el.value = S[k];
+  }
+  syncVisibility();
+}
+function readForm() {
+  for (const k of FIELDS) {
+    const el = $(k); if (!el) continue;
+    if (el.type === 'checkbox') S[k] = el.checked;
+    else if (el.type === 'number') { const n = parseFloat(el.value); S[k] = isFinite(n) ? n : DEFAULTS[k]; }
+    else S[k] = el.value;
+  }
+  S.copies = Math.max(1, Math.round(S.copies));
+  S.lenMm = Math.min(500, Math.max(10, S.lenMm));
+  S.sizeMm = Math.min(34, Math.max(2, S.sizeMm));
+  S.mv = Math.min(8, Math.max(0, S.mv));
+  S.padX = Math.min(30, Math.max(0, S.padX));
+}
+function syncVisibility() {
+  $('row-sizeMm').hidden = S.sizeMode !== 'manual';
+  $('row-lenMm').hidden = S.lenMode !== 'fixed';
+}
+
+const mctx = document.createElement('canvas').getContext('2d');
+
+function roundRectPath(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y); c.lineTo(x + w - r, y); c.arcTo(x + w, y, x + w, y + r, r);
+  c.lineTo(x + w, y + h - r); c.arcTo(x + w, y + h, x + w - r, y + h, r);
+  c.lineTo(x + r, y + h); c.arcTo(x, y + h, x, y + h - r, r);
+  c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
+}
+
+function render() {
+  const lines = (S.text || '').split('\n');
+  const h = px(TAPE_MM);
+  const hasBorder = S.border !== 'none';
+  const lw = px(0.5);
+  const edge = px(S.mv) + (hasBorder ? px(2.5) : 0);
+  const boxH = h - 2 * edge;
+  const lh = 1.1;
+  const fam = FONTS[S.font] || FONTS.sans;
+  const weight = S.bold ? 'bold ' : '';
+  const padPx = px(S.padX) + (hasBorder ? px(2.5) : 0);
+
+  let fontPx = S.sizeMode === 'auto' ? boxH / (lines.length * lh) : px(S.sizeMm);
+  const measure = f => { mctx.font = `${weight}${f}px ${fam}`; return Math.max(1, ...lines.map(l => mctx.measureText(l).width)); };
+  let maxW = measure(fontPx);
+  let w;
+  if (S.lenMode === 'fixed') {
+    w = px(S.lenMm);
+    const avail = w - 2 * padPx;
+    if (maxW > avail && S.sizeMode === 'auto') { fontPx *= avail / maxW; maxW = measure(fontPx); }
+  } else {
+    w = Math.max(px(10), Math.round(maxW + 2 * padPx));
+  }
+
+  const cv = $('cv');
+  cv.width = w; cv.height = h;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#000'; c.strokeStyle = '#000'; c.lineWidth = lw;
+  if (hasBorder) {
+    const o = px(S.mv) + lw / 2;
+    if (S.border === 'round') roundRectPath(c, o, o, w - 2 * o, h - 2 * o, px(2.5));
+    else { c.beginPath(); c.rect(o, o, w - 2 * o, h - 2 * o); }
+    c.stroke();
+  }
+  c.font = `${weight}${fontPx}px ${fam}`;
+  c.textBaseline = 'middle';
+  c.textAlign = S.align === 'left' ? 'left' : 'center';
+  const x = S.align === 'left' ? padPx : w / 2;
+  const blockH = lines.length * lh * fontPx;
+  const y0 = h / 2 - blockH / 2 + (lh * fontPx) / 2;
+  lines.forEach((l, i) => c.fillText(l, x, y0 + i * lh * fontPx));
+
+  const lenMm = w / DPI * 25.4;
+  $('info').textContent = `Etikett: ${lenMm.toFixed(1)} × ${TAPE_MM} mm · Schrift ${(fontPx / DPI * 25.4).toFixed(1)} mm`;
+  return cv;
+}
+
+function toBase64(u8) {
+  let s = ''; const CH = 0x8000;
+  for (let i = 0; i < u8.length; i += CH) s += String.fromCharCode.apply(null, u8.subarray(i, i + CH));
+  return btoa(s);
+}
+
+async function doPrint() {
+  const status = $('status');
+  try {
+    const cv = render();
+    const lenMm = cv.width / DPI * 25.4;
+    const pdf = await EtikettPdf.buildPdf(cv, lenMm, TAPE_MM);
+    const b64 = toBase64(pdf);
+    const q = `filename=etikett.pdf&size=${encodeURIComponent(S.paper.trim())}&copies=${S.copies}&fileattach=${encodeURIComponent(b64)}`;
+    const url = 'brotherwebprint://print?' + q;
+    status.textContent = `Sende an Smooth Print … (PDF ${pdf.length} Bytes, URL ${url.length} Zeichen)`;
+    location.href = url;
+  } catch (e) { status.textContent = 'Fehler: ' + e.message; }
+}
+
+// Vorlagen
+function tplList() { return store.get(TPL, {}); }
+function refreshTpl() {
+  const t = tplList(), sel = $('tpl');
+  sel.innerHTML = '<option value="">Vorlage wählen …</option>' +
+    Object.keys(t).sort().map(n => `<option>${n.replace(/</g, '&lt;')}</option>`).join('');
+}
+$('tpl-save').onclick = () => {
+  const name = (prompt('Name der Vorlage?') || '').trim(); if (!name) return;
+  const t = tplList(); t[name] = Object.assign({}, S); store.set(TPL, t); refreshTpl(); $('tpl').value = name;
+};
+$('tpl').onchange = () => {
+  const n = $('tpl').value, t = tplList(); if (!n || !t[n]) return;
+  S = Object.assign({}, DEFAULTS, t[n]); writeForm(); update();
+};
+$('tpl-del').onclick = () => {
+  const n = $('tpl').value; if (!n) return;
+  if (!confirm(`Vorlage „${n}“ löschen?`)) return;
+  const t = tplList(); delete t[n]; store.set(TPL, t); refreshTpl();
+};
+
+function update() { readForm(); syncVisibility(); store.set(KEY, S); render(); }
+
+for (const k of FIELDS) { const el = $(k); if (el) { el.addEventListener('input', update); el.addEventListener('change', update); } }
+$('print').onclick = doPrint;
+$('reset').onclick = () => { S = Object.assign({}, DEFAULTS); writeForm(); update(); };
+
+refreshTpl(); writeForm(); update();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);

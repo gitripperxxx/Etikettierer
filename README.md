@@ -2,7 +2,14 @@
 
 Web-App zum Gestalten und Drucken von Etiketten auf dem Brother PT-P910BT (36-mm-Band) über die iOS-App Smooth Print.
 
-## Stand
-`index.html` ist ein Spike: erzeugt ein PDF (360 dpi, Maße in mm) und übergibt es per URL-Schema `brotherwebprint://` an Smooth Print.
-
 Seite: https://gitripperxxx.github.io/etikettierer/
+
+## Funktionen (v1)
+- Mehrzeiliger Text, Schrift automatisch oder manuell, fett, Sans/Mono/Serif, links/mittig
+- Rahmen (Linie, abgerundet), Länge automatisch oder fest
+- Vorlagen (lokal im Browser gespeichert)
+- Druck: PDF (360 dpi, schwarz/weiß) per `brotherwebprint://print?...&fileattach=<Base64>` an Smooth Print
+
+## Dateien
+- `index.html`, `app.js`, `pdf.js`: die App
+- `spike.html`: erster Test der Druckübergabe
