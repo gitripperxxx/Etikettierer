@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v10';
+const VERSION = 'v11';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -19,6 +19,7 @@ const TAPES = { // Druckhöhe (mm) ist bei den schmalen Bändern geschätzt; siz
 };
 const TAPE_COLORS = { clear: '#eef3f6', white: '#ffffff', black: '#151515', red: '#d4202c', blue: '#2a5db0', yellow: '#ffd91a', green: '#1f9d55', gold: '#c8a02a', silver: '#c3c7cb' };
 const INK_COLORS = { black: '#000000', white: '#ffffff', red: '#d4202c', blue: '#1d4ed8', gold: '#c8a02a', silver: '#c3c7cb' };
+const TAPE_NAMES = { clear: 'Transparent', white: 'Weiß', black: 'Schwarz', red: 'Rot', blue: 'Blau', yellow: 'Gelb', green: 'Grün', gold: 'Gold', silver: 'Silber' };
 const FIELDS = Object.keys(DEFAULTS);
 const KEY = 'etikettierer.state.v3', TPL = 'etikettierer.templates.v1';
 
@@ -180,6 +181,35 @@ $('tpl-del').onclick = () => {
   const t = tplList(); delete t[n]; store.set(TPL, t); refreshTpl();
 };
 
+// Zuletzt benutzte Bänder (Breite + Bandfarbe + Schriftfarbe)
+const TKEY = 'etikettierer.tapelist.v1';
+const tapeKey = t => `${t.tape}|${t.tapeColor}|${t.inkColor}`;
+const tapeLabel = t => `${String(t.tape).replace('.', ',')} mm · ${TAPE_NAMES[t.tapeColor] || t.tapeColor} / ${TAPE_NAMES[t.inkColor] || t.inkColor}`;
+const tapeList = () => store.get(TKEY, []);
+function rememberTape() {
+  const cur = { tape: S.tape, tapeColor: S.tapeColor, inkColor: S.inkColor };
+  const l = tapeList().filter(x => tapeKey(x) !== tapeKey(cur)); l.unshift(cur);
+  store.set(TKEY, l.slice(0, 12)); refreshTapeSel();
+}
+function syncTapeSel() {
+  const k = tapeKey(S); $('myTapes').value = tapeList().some(t => tapeKey(t) === k) ? k : '';
+}
+function refreshTapeSel() {
+  $('myTapes').innerHTML = '<option value="">Meine Bänder …</option>' +
+    tapeList().map(t => `<option value="${tapeKey(t)}">${tapeLabel(t)}</option>`).join('');
+  syncTapeSel();
+}
+$('myTapes').onchange = () => {
+  const t = tapeList().find(x => tapeKey(x) === $('myTapes').value); if (!t) return;
+  S.tape = t.tape; S.tapeColor = t.tapeColor; S.inkColor = t.inkColor;
+  const tt = TAPES[S.tape]; if (tt) { S.printH = tt.h; S.paper = tt.id; }
+  writeForm(); update();
+};
+$('myTapesDel').onclick = () => {
+  const k = $('myTapes').value; if (!k) return;
+  store.set(TKEY, tapeList().filter(x => tapeKey(x) !== k)); refreshTapeSel();
+};
+
 function update() { readForm(); syncVisibility(); store.set(KEY, S); render(); }
 
 for (const k of FIELDS) { const el = $(k); if (el) { el.addEventListener('input', update); el.addEventListener('change', update); } }
@@ -187,11 +217,11 @@ $('tape').addEventListener('change', () => {
   const t = TAPES[S.tape]; if (!t) return;
   S.printH = t.h; S.paper = t.id; writeForm(); update();
 });
-$('print').onclick = () => doPrint();
+$('print').onclick = () => { rememberTape(); doPrint(); };
 $('calib').onclick = () => { readForm(); doPrint(calibrationCanvas()); };
 $('reset').onclick = () => { S = Object.assign({}, DEFAULTS); writeForm(); update(); };
 
-refreshTpl(); writeForm(); update();
+refreshTpl(); refreshTapeSel(); writeForm(); update();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => render());
 
 $('reload').onclick = () => { location.href = location.pathname + '?r=' + Date.now(); };
@@ -216,7 +246,7 @@ $('scanFile').onchange = async ev => {
     }
     if (parsed.tapeColor && TAPE_COLORS[parsed.tapeColor]) S.tapeColor = parsed.tapeColor;
     if (parsed.inkColor && INK_COLORS[parsed.inkColor]) S.inkColor = parsed.inkColor;
-    writeForm(); update();
+    writeForm(); update(); rememberTape();
     const parts = [];
     if (parsed.width) parts.push(parsed.width + ' mm');
     if (parsed.tapeColor) parts.push('Band ' + (COLOR_DE[parsed.tapeColor] || parsed.tapeColor));
