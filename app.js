@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v13';
+const VERSION = 'v15';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -66,6 +66,20 @@ function roundRectPath(c, x, y, w, h, r) {
   c.lineTo(x, y + r); c.arcTo(x, y, x + r, y, r); c.closePath();
 }
 
+// Maßstabsgetreue Vorschau: ganzes Band (Breite × Länge) in Bandfarbe, Etikett mittig mit 3 mm Vorlauf
+function composePreview(lab, bg) {
+  const strip = $('cv'), m = px(3);
+  const w = lab.width + 2 * m, h = Math.max(px(parseFloat(S.tape) || 36), lab.height);
+  strip.width = w; strip.height = h;
+  const c = strip.getContext('2d');
+  c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  c.drawImage(lab, m, Math.round((h - lab.height) / 2));
+  const wrap = $('prev');
+  const k = Math.min((wrap.clientWidth - 16) / w, 96 / h);
+  strip.style.width = Math.max(1, w * k) + 'px'; strip.style.height = Math.max(1, h * k) + 'px';
+  wrap.style.height = Math.max(44, h * k + 16) + 'px'; // Vorschau-Rahmen schmiegt sich an das Band
+}
+
 function render(target, colored) {
   if (colored === undefined) colored = true;
   const lines = (S.text || '').split('\n');
@@ -92,7 +106,7 @@ function render(target, colored) {
     w = Math.max(px(10), Math.round(maxW + 2 * padPx));
   }
 
-  const cv = target || $('cv');
+  const cv = target || document.createElement('canvas');
   cv.width = w; cv.height = h;
   const c = cv.getContext('2d');
   const bg = colored ? (TAPE_COLORS[S.tapeColor] || '#fff') : '#fff';
@@ -114,12 +128,8 @@ function render(target, colored) {
   lines.forEach((l, i) => c.fillText(l, x, y0 + i * lh * fontPx));
 
   const lenMm = w / DPI * 25.4;
-  if (!target) {
-    const wrap = $('prev'); wrap.style.background = bg;
-    const k = Math.min((wrap.clientWidth - 16) / w, (wrap.clientHeight - 16) / h);
-    cv.style.width = Math.max(1, w * k) + 'px'; cv.style.height = Math.max(1, h * k) + 'px';
-  }
-  if (!target) $('info').textContent = `Etikett: ${lenMm.toFixed(1)} × ${S.printH} mm · Schrift ${(fontPx / DPI * 25.4).toFixed(1)} mm`;
+  if (!target) composePreview(cv, bg);
+  if (!target) $('info').textContent = `Etikett: ${lenMm.toFixed(1)} × ${S.printH} mm auf ${String(S.tape).replace('.', ',')}-mm-Band · Schrift ${(fontPx / DPI * 25.4).toFixed(1)} mm`;
   return cv;
 }
 
