@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v8';
+const VERSION = 'v9';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -10,7 +10,12 @@ const FONTS = {
 };
 const DEFAULTS = {
   text: 'Beschriftung', sizeMode: 'auto', sizeMm: 12, bold: true, align: 'center', font: 'sans',
-  border: 'none', lenMode: 'auto', lenMm: 80, mv: 0.5, padX: 3, copies: 1, paper: 'Width36mm', printH: 33, printMode: 'scale'
+  border: 'none', lenMode: 'auto', lenMm: 80, mv: 0.5, padX: 3, copies: 1, paper: 'Width36mm', printH: 33, printMode: 'scale', tape: '36'
+};
+const TAPES = { // Druckhöhe (mm) ist bei den schmalen Bändern geschätzt; size-ID außer 18/36 mm ungeprüft
+  '3.5': { h: 2.4, id: 'Width3_5mm' }, '6': { h: 4.0, id: 'Width6mm' }, '9': { h: 6.5, id: 'Width9mm' },
+  '12': { h: 9.0, id: 'Width12mm' }, '18': { h: 14.0, id: 'Width18mm' }, '24': { h: 18.0, id: 'Width24mm' },
+  '36': { h: 33, id: 'Width36mm' }
 };
 const FIELDS = Object.keys(DEFAULTS);
 const KEY = 'etikettierer.state.v3', TPL = 'etikettierer.templates.v1';
@@ -38,9 +43,9 @@ function readForm() {
   }
   S.copies = Math.max(1, Math.round(S.copies));
   S.lenMm = Math.min(500, Math.max(10, S.lenMm));
-  S.sizeMm = Math.min(34, Math.max(2, S.sizeMm));
+  S.sizeMm = Math.min(S.printH, Math.max(1.5, S.sizeMm));
   S.mv = Math.min(8, Math.max(0, S.mv));
-  S.printH = Math.min(36, Math.max(10, S.printH));
+  S.printH = Math.min(36, Math.max(2, S.printH));
   S.padX = Math.min(30, Math.max(0, S.padX));
 }
 function syncVisibility() {
@@ -62,13 +67,14 @@ function render() {
   const lines = (S.text || '').split('\n');
   const h = px(S.printH);
   const hasBorder = S.border !== 'none';
-  const lw = px(0.5);
-  const edge = px(S.mv) + (hasBorder ? px(2.5) : 0);
+  const bpad = Math.min(2.5, S.printH * 0.1);
+  const lw = px(Math.min(0.5, S.printH * 0.06));
+  const edge = px(Math.min(S.mv, S.printH * 0.05)) + (hasBorder ? px(bpad) : 0);
   const boxH = h - 2 * edge;
   const lh = 1.1;
   const fam = FONTS[S.font] || FONTS.sans;
   const weight = S.bold ? 'bold ' : '';
-  const padPx = px(S.padX) + (hasBorder ? px(2.5) : 0);
+  const padPx = px(S.padX) + (hasBorder ? px(bpad) : 0);
 
   let fontPx = S.sizeMode === 'auto' ? boxH / (lines.length * lh) : px(S.sizeMm);
   const measure = f => { mctx.font = `${weight}${f}px ${fam}`; return Math.max(1, ...lines.map(l => mctx.measureText(l).width)); };
@@ -88,8 +94,8 @@ function render() {
   c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
   c.fillStyle = '#000'; c.strokeStyle = '#000'; c.lineWidth = lw;
   if (hasBorder) {
-    const o = px(S.mv) + lw / 2;
-    if (S.border === 'round') roundRectPath(c, o, o, w - 2 * o, h - 2 * o, px(2.5));
+    const o = px(Math.min(S.mv, S.printH * 0.05)) + lw / 2;
+    if (S.border === 'round') roundRectPath(c, o, o, w - 2 * o, h - 2 * o, px(Math.min(2.5, S.printH * 0.15)));
     else { c.beginPath(); c.rect(o, o, w - 2 * o, h - 2 * o); }
     c.stroke();
   }
@@ -172,6 +178,10 @@ $('tpl-del').onclick = () => {
 function update() { readForm(); syncVisibility(); store.set(KEY, S); render(); }
 
 for (const k of FIELDS) { const el = $(k); if (el) { el.addEventListener('input', update); el.addEventListener('change', update); } }
+$('tape').addEventListener('change', () => {
+  const t = TAPES[S.tape]; if (!t) return;
+  S.printH = t.h; S.paper = t.id; writeForm(); update();
+});
 $('print').onclick = () => doPrint();
 $('calib').onclick = () => { readForm(); doPrint(calibrationCanvas()); };
 $('reset').onclick = () => { S = Object.assign({}, DEFAULTS); writeForm(); update(); };
