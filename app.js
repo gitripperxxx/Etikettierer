@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v17';
+const VERSION = 'v18';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -288,6 +288,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => rend
 $('reload').onclick = () => { location.href = location.pathname + '?r=' + Date.now(); };
 
 $('ver').textContent = 'Version ' + VERSION;
+$('verTop').textContent = VERSION;
 
 // Band per Foto erkennen
 const COLOR_DE = { clear: 'transparent', white: 'weiß', black: 'schwarz', red: 'rot', blue: 'blau', yellow: 'gelb', green: 'grün', gold: 'gold', silver: 'silber' };
