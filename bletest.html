@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluetooth-Test</title>
+<style>
+  body{font:16px system-ui,sans-serif;margin:16px;max-width:560px}
+  button{font-size:18px;padding:14px 18px;margin:6px 0;width:100%}
+  pre{background:#eee;padding:10px;white-space:pre-wrap;word-break:break-all;border-radius:6px}
+</style>
+</head>
+<body>
+<h2>Bluetooth-Test (P910BT)</h2>
+<p>Zweck: herausfinden, ob der Drucker für Web Bluetooth (BLE) sichtbar ist. Drucker einschalten, Bluetooth-Taste leuchtet.</p>
+<button id="go">Drucker suchen und verbinden</button>
+<pre id="log">Bereit.</pre>
+<script>
+const log = (m) => { document.getElementById('log').textContent += '\n' + m; };
+document.getElementById('go').onclick = async () => {
+  log('---');
+  if (!navigator.bluetooth) {
+    log('FEHLER: Dieser Browser hat kein Web Bluetooth. Bitte in Bluefy öffnen.');
+    return;
+  }
+  log('Web Bluetooth ist vorhanden.');
+  try {
+    const dev = await navigator.bluetooth.requestDevice({
+      acceptAllDevices: true,
+      optionalServices: [
+        'a76eb9e0-f3ac-4990-84cf-3a94d2426b2b', // Brother BLE Parser Service (bei anderen Modellen)
+        '0000180a-0000-1000-8000-00805f9b34fb', // Device Information
+        '0000fff0-0000-1000-8000-00805f9b34fb',
+        '0000ffe0-0000-1000-8000-00805f9b34fb',
+        '49535343-fe7d-4ae5-8fa9-9fafd205e455'  // verbreiteter serieller BLE-Dienst
+      ]
+    });
+    log('Gewählt: ' + (dev.name || '(ohne Namen)') + ' / ' + dev.id);
+    const srv = await dev.gatt.connect();
+    log('Verbunden. Suche Dienste …');
+    const list = await srv.getPrimaryServices();
+    if (!list.length) log('Keine Dienste gefunden.');
+    for (const s of list) {
+      log('Dienst: ' + s.uuid);
+      try {
+        const ch = await s.getCharacteristics();
+        for (const c of ch) {
+          const p = Object.keys(c.properties).filter(k => c.properties[k]).join(',');
+          log('   Merkmal: ' + c.uuid + '  [' + p + ']');
+        }
+      } catch (e) { log('   (Merkmale nicht lesbar: ' + e.message + ')'); }
+    }
+    dev.gatt.disconnect();
+  } catch (e) {
+    log('FEHLER: ' + e.name + ': ' + e.message);
+  }
+};
+</script>
+</body>
+</html>
