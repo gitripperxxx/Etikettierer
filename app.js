@@ -1,4 +1,5 @@
 'use strict';
+const VERSION = 'v7';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -142,7 +143,7 @@ function calibrationCanvas() {
   for (let mm = 10; mm < 100; mm += 10) { c.fillText(String(mm), px(mm), px(8)); c.fillText(String(mm), px(mm), h - px(8)); }
   c.textAlign = 'left'; c.fillText('0', px(2), px(8)); c.textAlign = 'right'; c.fillText('100', w - px(2), px(8));
   c.font = `bold ${px(6)}px ${FONTS.sans}`; c.textAlign = 'center';
-  c.fillText(`100 mm × ${S.printH} mm · ${S.printMode}`, w / 2, h / 2);
+  c.fillText(`100 mm × ${S.printH} mm · ${S.printMode} · ${VERSION}`, w / 2, h / 2);
   return cv;
 }
 
@@ -178,3 +179,5 @@ refreshTpl(); writeForm(); update();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
 
 $('reload').onclick = () => { location.href = location.pathname + '?r=' + Date.now(); };
+
+$('ver').textContent = 'Version ' + VERSION;
