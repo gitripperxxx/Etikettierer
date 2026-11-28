@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etikettierer – Spike</title>
+<style>
+  :root { color-scheme: light dark; font-family: -apple-system, system-ui, sans-serif; }
+  body { margin: 0; padding: 16px; max-width: 560px; margin-inline: auto; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 16px; opacity: .7; font-size: 14px; }
+  label { display: block; font-size: 13px; margin: 12px 0 4px; opacity: .8; }
+  input, select, button { font: inherit; width: 100%; box-sizing: border-box; padding: 10px; border-radius: 10px; border: 1px solid #8884; }
+  .row { display: flex; gap: 8px; }
+  .row > * { flex: 1; }
+  button { background: #0a84ff; color: #fff; border: 0; margin-top: 10px; font-weight: 600; }
+  button.sec { background: #8883; color: inherit; }
+  .preview { margin-top: 16px; padding: 8px; border: 1px dashed #8886; border-radius: 10px; overflow-x: auto; background: #fff; }
+  canvas { display: block; height: 80px; image-rendering: auto; }
+  pre { font-size: 12px; background: #8882; padding: 10px; border-radius: 10px; white-space: pre-wrap; word-break: break-all; min-height: 60px; }
+  .hint { font-size: 12px; opacity: .7; margin-top: 4px; }
+</style>
+</head>
+<body>
+<h1>Etikettierer – Spike</h1>
+<p class="sub">Test: PDF erzeugen und an Smooth Print (Brother PT-P910BT) übergeben.</p>
+
+<label for="text">Text</label>
+<input id="text" value="Test 36 mm">
+
+<div class="row">
+  <div>
+    <label for="len">Länge (mm)</label>
+    <input id="len" type="number" min="10" max="500" value="60" inputmode="numeric">
+  </div>
+  <div>
+    <label for="fs">Schrift (mm)</label>
+    <input id="fs" type="number" min="3" max="30" value="14" inputmode="numeric">
+  </div>
+</div>
+
+<div class="row">
+  <div>
+    <label for="size">size (Papier-ID)</label>
+    <input id="size" value="Width36mm" autocapitalize="off" autocorrect="off">
+  </div>
+  <div>
+    <label for="copies">Kopien</label>
+    <input id="copies" type="number" min="1" value="1" inputmode="numeric">
+  </div>
+</div>
+
+<label for="fname">Dateiname</label>
+<input id="fname" value="etikett.pdf" autocapitalize="off" autocorrect="off">
+
+<label for="orient">Seitenausrichtung im PDF</label>
+<select id="orient">
+  <option value="landscape">Quer (Breite = Länge, Höhe = 36 mm)</option>
+  <option value="portrait">Hochkant (Breite = 36 mm, Höhe = Länge)</option>
+</select>
+
+<div class="preview"><canvas id="cv"></canvas></div>
+<p class="hint">Grauer Rahmen = angenommene Druckfläche (32 mm). Schwarzer Rand = Bandkante (36 mm).</p>
+
+<button id="b-share">1) PDF teilen → „In Smooth Print öffnen“ wählen</button>
+<button id="b-print">2) In Smooth Print drucken (filename + size)</button>
+<button id="b-attach" class="sec">Alternative: fileattach (Base64 in URL)</button>
+<button id="b-open" class="sec">PDF ansehen / speichern</button>
+
+<label>Protokoll</label>
+<pre id="log">Bereit.</pre>
+
+<script>
+const $ = id => document.getElementById(id);
+const DPI = 360, TAPE_MM = 36, PRINT_MM = 32;
+const mm2px = mm => Math.round(mm / 25.4 * DPI);
+const log = m => { $('log').textContent = m + '\n' + $('log').textContent; };
+
+function render() {
+  const len = Math.max(10, +$('len').value || 60);
+  const fsMm = Math.max(3, +$('fs').value || 14);
+  const w = mm2px(len), h = mm2px(TAPE_MM);
+  const cv = $('cv');
+  cv.width = w; cv.height = h;
+  cv.style.height = '80px'; cv.style.width = (w / h * 80) + 'px';
+  const c = cv.getContext('2d');
+  c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
+  // Druckfläche andeuten (nur Vorschau, wird mitgedruckt – bewusst, um die Ränder zu sehen)
+  const m = (h - mm2px(PRINT_MM)) / 2;
+  c.strokeStyle = '#888'; c.lineWidth = 3;
+  c.strokeRect(m + 1.5, m + 1.5, w - 2 * m - 3, h - 2 * m - 3);
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, w, 6); c.fillRect(0, h - 6, w, 6);
+  c.font = `bold ${mm2px(fsMm)}px -apple-system, Helvetica, Arial, sans-serif`;
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText($('text').value, w / 2, h / 2, w - 2 * m - 20);
+  return cv;
+}
+
+function b64ToBytes(b64) {
+  const bin = atob(b64); const a = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+  return a;
+}
+const enc = s => { const a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 255; return a; };
+
+// Minimales PDF: eine Seite, ein JPEG-Bild füllt die ganze Seite.
+function buildPdf() {
+  const len = Math.max(10, +$('len').value || 60);
+  const landscape = $('orient').value === 'landscape';
+  const cv = render();
+  let src = cv, wMm = len, hMm = TAPE_MM;
+  if (!landscape) { // Bild um 90° drehen
+    const r = document.createElement('canvas');
+    r.width = cv.height; r.height = cv.width;
+    const rc = r.getContext('2d');
+    rc.translate(r.width, 0); rc.rotate(Math.PI / 2); rc.drawImage(cv, 0, 0);
+    src = r; wMm = TAPE_MM; hMm = len;
+  }
+  const jpg = b64ToBytes(src.toDataURL('image/jpeg', 0.95).split(',')[1]);
+  const pw = (wMm * 72 / 25.4).toFixed(2), ph = (hMm * 72 / 25.4).toFixed(2);
+  const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+  const parts = [], offs = []; let pos = 0;
+  const push = u8 => { parts.push(u8); pos += u8.length; };
+  const obj = (n, body) => { offs[n] = pos; push(enc(`${n} 0 obj\n${body}\nendobj\n`)); };
+  push(enc('%PDF-1.4\n'));
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`);
+  obj(4, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  offs[5] = pos;
+  push(enc(`5 0 obj\n<< /Type /XObject /Subtype /Image /Width ${src.width} /Height ${src.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`));
+  push(jpg);
+  push(enc('\nendstream\nendobj\n'));
+  const xref = pos;
+  let x = 'xref\n0 6\n0000000000 65535 f \n';
+  for (let i = 1; i <= 5; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  x += `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  push(enc(x));
+  const out = new Uint8Array(pos); let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+const fname = () => $('fname').value.trim() || 'etikett.pdf';
+const mkFile = () => new File([buildPdf()], fname(), { type: 'application/pdf' });
+
+function scheme(extra = '') {
+  const q = new URLSearchParams();
+  q.set('filename', fname());
+  q.set('size', $('size').value.trim());
+  q.set('copies', $('copies').value || '1');
+  let s = 'brotherwebprint://print?' + q.toString().replace(/\+/g, '%20');
+  return s + extra;
+}
+
+$('b-share').onclick = async () => {
+  try {
+    const f = mkFile();
+    log(`PDF erzeugt: ${f.name}, ${f.size} Bytes`);
+    if (!navigator.canShare || !navigator.canShare({ files: [f] })) { log('Teilen von Dateien wird hier nicht unterstützt.'); return; }
+    await navigator.share({ files: [f], title: f.name });
+    log('Teilen-Dialog abgeschlossen. Falls Smooth Print gewählt wurde: jetzt Button 2.');
+  } catch (e) { log('Teilen: ' + e.name + ' – ' + e.message); }
+};
+
+$('b-print').onclick = () => {
+  const u = scheme();
+  log('Öffne: ' + u);
+  location.href = u;
+};
+
+$('b-attach').onclick = () => {
+  try {
+    const bytes = buildPdf();
+    let bin = ''; for (const b of bytes) bin += String.fromCharCode(b);
+    const b64 = btoa(bin);
+    const u = scheme('&fileattach=' + encodeURIComponent(b64));
+    log(`fileattach: URL-Länge ${u.length} Zeichen (PDF ${bytes.length} Bytes)`);
+    location.href = u;
+  } catch (e) { log('fileattach: ' + e.message); }
+};
+
+$('b-open').onclick = () => {
+  const url = URL.createObjectURL(mkFile());
+  log('PDF geöffnet: ' + url);
+  location.href = url;
+};
+
+['text', 'len', 'fs', 'orient'].forEach(id => $(id).addEventListener('input', render));
+render();
+</script>
+</body>
+</html>
