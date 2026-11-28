@@ -90,6 +90,13 @@
     <div><label for="printH">Druckhöhe (mm)</label><input id="printH" type="number" step="0.1" inputmode="decimal"></div>
     <div><label for="paper">size-ID</label><input id="paper" autocapitalize="off" autocorrect="off"></div>
   </div>
+  <label for="printMode">Skalierung durch Smooth Print</label>
+  <select id="printMode">
+    <option value="scale">1:1 (scale, Faktor 1)</option>
+    <option value="fit_to_paper">An Papier anpassen (fit_to_paper)</option>
+    <option value="fit_to_page">An Seite anpassen (fit_to_page)</option>
+    <option value="default">Nicht angeben</option>
+  </select>
   <button class="sec" id="calib" style="margin-top:12px">Kalibrierlabel drucken (100 mm)</button>
   <p class="status">Gemessene Länge L (mm) des Kalibrierlabels: neue Druckhöhe = aktuelle Druckhöhe × L / 100.</p>
   <button class="sec" id="reset" style="margin-top:12px">Zurücksetzen</button>

@@ -9,10 +9,10 @@ const FONTS = {
 };
 const DEFAULTS = {
   text: 'Beschriftung', sizeMode: 'auto', sizeMm: 12, bold: true, align: 'center', font: 'sans',
-  border: 'none', lenMode: 'auto', lenMm: 80, mv: 0.5, padX: 3, copies: 1, paper: 'Width36mm', printH: 33
+  border: 'none', lenMode: 'auto', lenMm: 80, mv: 0.5, padX: 3, copies: 1, paper: 'Width36mm', printH: 33, printMode: 'scale'
 };
 const FIELDS = Object.keys(DEFAULTS);
-const KEY = 'etikettierer.state.v2', TPL = 'etikettierer.templates.v1';
+const KEY = 'etikettierer.state.v3', TPL = 'etikettierer.templates.v1';
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -118,7 +118,7 @@ async function doPrint(canvas) {
     const lenMm = cv.width / DPI * 25.4, hMm = cv.height / DPI * 25.4;
     const pdf = await EtikettPdf.buildPdf(cv, lenMm, hMm);
     const b64 = toBase64(pdf);
-    const q = `filename=etikett.pdf&size=${encodeURIComponent(S.paper.trim())}&copies=${S.copies}&fileattach=${encodeURIComponent(b64)}`;
+    const q = `filename=etikett.pdf&size=${encodeURIComponent(S.paper.trim())}&copies=${S.copies}${S.printMode === 'scale' ? '&printMode=scale&scaleValue=1' : S.printMode === 'default' ? '' : '&printMode=' + S.printMode}&fileattach=${encodeURIComponent(b64)}`;
     const url = 'brotherwebprint://print?' + q;
     status.textContent = `Sende an Smooth Print … (${lenMm.toFixed(0)} × ${hMm.toFixed(1)} mm, PDF ${pdf.length} Bytes)`;
     location.href = url;
