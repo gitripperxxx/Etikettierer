@@ -136,16 +136,17 @@
   <label style="display:flex;gap:8px;align-items:center;margin-top:14px;opacity:1"><input id="saveText" type="checkbox" style="width:auto"> Letzten Text speichern (aus: der Text wird beim Schließen vergessen)</label>
   <label for="fileMode">Dateiname bei Smooth Print</label>
   <select id="fileMode">
-    <option value="fixed">Fest (nur das letzte Etikett bleibt dort)</option>
-    <option value="unique">Eindeutig (jedes Etikett bleibt dort)</option>
+    <option value="hash">Nach Inhalt (gleiches Etikett = gleiche Datei, empfohlen)</option>
+    <option value="unique">Immer neu (jedes Mal eine neue Datei)</option>
+    <option value="single">Fest (druckt beim ersten Mal das alte Etikett)</option>
   </select>
   <button class="sec" id="wipe" type="button" style="margin-top:12px">Gespeicherte Daten löschen</button>
   <button class="sec" id="reset" style="margin-top:12px">Zurücksetzen</button>
   <p class="status"><a href="spike.html">Test-Seite (Spike)</a></p>
 </details>
 
-<script src="pdf.js?v=18"></script>
-<script src="scan.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="pdf.js?v=19"></script>
+<script src="scan.js?v=19"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

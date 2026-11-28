@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v18';
+const VERSION = 'v19';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -9,7 +9,7 @@ const FONTS = {
   serif: 'Georgia, "Times New Roman", serif'
 };
 const DEFAULTS = {
-  text: '', saveText: false, fileMode: 'fixed', sizeMode: 'auto', sizeMm: 12, bold: true, align: 'center', font: 'sans',
+  text: '', saveText: false, fileMode: 'hash', sizeMode: 'auto', sizeMm: 12, bold: true, align: 'center', font: 'sans',
   border: 'none', lenMode: 'auto', lenMm: 80, mv: 0.5, padX: 3, copies: 1, paper: 'Width36mm', printH: 33, printMode: 'scale', tape: '36', tapeColor: 'white', inkColor: 'black'
 };
 const TAPES = { // Druckhöhe (mm) ist bei den schmalen Bändern geschätzt; size-ID außer 18/36 mm ungeprüft
@@ -29,6 +29,7 @@ const store = {
 };
 
 let S = Object.assign({}, DEFAULTS, store.get(KEY, {}));
+if (S.fileMode === 'fixed') S.fileMode = 'hash'; // fester Name druckt beim ersten Mal das alte Etikett
 
 function writeForm() {
   for (const k of FIELDS) {
@@ -163,6 +164,14 @@ function toBase64(u8) {
   return btoa(s);
 }
 
+function hashStr(s) { // einfacher 53-Bit-Hash (cyrb53), gleicher Inhalt = gleicher Name
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
 async function doPrint(canvas) {
   const status = $('status');
   try {
@@ -170,7 +179,9 @@ async function doPrint(canvas) {
     const lenMm = cv.width / DPI * 25.4, hMm = cv.height / DPI * 25.4;
     const pdf = await EtikettPdf.buildPdf(cv, lenMm, hMm);
     const b64 = toBase64(pdf);
-    const fname = S.fileMode === 'unique' ? 'etikett-' + Date.now().toString(36) + '.pdf' : 'etikett.pdf';
+    const fname = S.fileMode === 'unique' ? 'etikett-' + Date.now().toString(36) + '.pdf'
+      : S.fileMode === 'single' ? 'etikett.pdf'
+      : 'etikett-' + hashStr(b64 + '|' + lenMm.toFixed(2) + 'x' + hMm.toFixed(2)) + '.pdf';
     const q = `filename=${fname}&formatarchiveupdate=1&size=${encodeURIComponent(S.paper.trim())}&copies=${S.copies}${S.printMode === 'scale' ? '&printMode=scale&scaleValue=1' : S.printMode === 'default' ? '' : '&printMode=' + S.printMode}&fileattach=${encodeURIComponent(b64)}`;
     const url = 'brotherwebprint://print?' + q;
     status.textContent = `Sende an Smooth Print … (${lenMm.toFixed(0)} × ${hMm.toFixed(1)} mm, PDF ${pdf.length} Bytes)`;
