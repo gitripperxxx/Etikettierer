@@ -76,7 +76,7 @@
 </div>
 
 <label for="text">Text (eine Zeile pro Textzeile)</label>
-<textarea id="text" autocapitalize="sentences"></textarea>
+<textarea id="text" autocapitalize="sentences" placeholder="Text eingeben …"></textarea>
 
 <div class="row">
   <div><label for="sizeMode">Schriftgröße</label>
@@ -133,12 +133,19 @@
   </select>
   <button class="sec" id="calib" style="margin-top:12px">Kalibrierlabel drucken (100 mm)</button>
   <p class="status">Gemessene Länge L (mm) des Kalibrierlabels: neue Druckhöhe = aktuelle Druckhöhe × L / 100.</p>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:14px;opacity:1"><input id="saveText" type="checkbox" style="width:auto"> Letzten Text speichern (aus: der Text wird beim Schließen vergessen)</label>
+  <label for="fileMode">Dateiname bei Smooth Print</label>
+  <select id="fileMode">
+    <option value="fixed">Fest (nur das letzte Etikett bleibt dort)</option>
+    <option value="unique">Eindeutig (jedes Etikett bleibt dort)</option>
+  </select>
+  <button class="sec" id="wipe" type="button" style="margin-top:12px">Gespeicherte Daten löschen</button>
   <button class="sec" id="reset" style="margin-top:12px">Zurücksetzen</button>
   <p class="status"><a href="spike.html">Test-Seite (Spike)</a></p>
 </details>
 
-<script src="pdf.js?v=15"></script>
-<script src="scan.js?v=15"></script>
-<script src="app.js?v=15"></script>
+<script src="pdf.js?v=16"></script>
+<script src="scan.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

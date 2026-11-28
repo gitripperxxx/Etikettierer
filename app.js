@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 'v15';
+const VERSION = 'v16';
 const $ = id => document.getElementById(id);
 const DPI = 360;
 const px = mm => Math.round(mm / 25.4 * DPI);
@@ -9,7 +9,7 @@ const FONTS = {
   serif: 'Georgia, "Times New Roman", serif'
 };
 const DEFAULTS = {
-  text: 'Beschriftung', sizeMode: 'auto', sizeMm: 12, bold: true, align: 'center', font: 'sans',
+  text: '', saveText: false, fileMode: 'fixed', sizeMode: 'auto', sizeMm: 12, bold: true, align: 'center', font: 'sans',
   border: 'none', lenMode: 'auto', lenMm: 80, mv: 0.5, padX: 3, copies: 1, paper: 'Width36mm', printH: 33, printMode: 'scale', tape: '36', tapeColor: 'white', inkColor: 'black'
 };
 const TAPES = { // Druckhöhe (mm) ist bei den schmalen Bändern geschätzt; size-ID außer 18/36 mm ungeprüft
@@ -146,7 +146,7 @@ async function doPrint(canvas) {
     const lenMm = cv.width / DPI * 25.4, hMm = cv.height / DPI * 25.4;
     const pdf = await EtikettPdf.buildPdf(cv, lenMm, hMm);
     const b64 = toBase64(pdf);
-    const fname = 'etikett-' + Date.now().toString(36) + '.pdf';
+    const fname = S.fileMode === 'unique' ? 'etikett-' + Date.now().toString(36) + '.pdf' : 'etikett.pdf';
     const q = `filename=${fname}&formatarchiveupdate=1&size=${encodeURIComponent(S.paper.trim())}&copies=${S.copies}${S.printMode === 'scale' ? '&printMode=scale&scaleValue=1' : S.printMode === 'default' ? '' : '&printMode=' + S.printMode}&fileattach=${encodeURIComponent(b64)}`;
     const url = 'brotherwebprint://print?' + q;
     status.textContent = `Sende an Smooth Print … (${lenMm.toFixed(0)} × ${hMm.toFixed(1)} mm, PDF ${pdf.length} Bytes)`;
@@ -188,7 +188,8 @@ $('tpl-save').onclick = () => {
 };
 $('tpl').onchange = () => {
   const n = $('tpl').value, t = tplList(); if (!n || !t[n]) return;
-  S = Object.assign({}, DEFAULTS, t[n]); writeForm(); update();
+  const keep = { saveText: S.saveText, fileMode: S.fileMode };
+  S = Object.assign({}, DEFAULTS, t[n], keep); writeForm(); update();
 };
 $('tpl-del').onclick = () => {
   const n = $('tpl').value; if (!n) return;
@@ -246,7 +247,7 @@ $('myTapesDel').onclick = () => {
   store.set(TKEY, tapeList().filter(x => tapeKey(x) !== k)); refreshTapeSel();
 };
 
-function update() { readForm(); syncVisibility(); store.set(KEY, S); render(); syncTapeSel(); }
+function update() { readForm(); syncVisibility(); store.set(KEY, S.saveText ? S : Object.assign({}, S, { text: '' })); render(); syncTapeSel(); }
 
 for (const k of FIELDS) { const el = $(k); if (el) { el.addEventListener('input', update); el.addEventListener('change', update); } }
 $('tape').addEventListener('change', () => {
@@ -293,3 +294,11 @@ $('scanFile').onchange = async ev => {
 };
 
 window.addEventListener('resize', () => render());
+
+$('wipe').onclick = () => {
+  if (!confirm('Alle gespeicherten Daten (letzter Text, Vorlagen, Bänder, Einstellungen) auf diesem Gerät löschen?')) return;
+  for (const k of [KEY, TPL, TKEY]) { try { localStorage.removeItem(k); } catch (e) { /* ignorieren */ } }
+  S = Object.assign({}, DEFAULTS);
+  writeForm(); refreshTpl(); refreshTapeSel(); render(); syncTapeSel();
+  $('status').textContent = 'Gespeicherte Daten gelöscht.';
+};
